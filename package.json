@@ -13,16 +13,16 @@
     "check:watch": "astro check --watch",
     "ci": "bun run fmt:check && bun run lint && bun run check && bun run tsc && bun run check:i18n && bun run build",
     "dev": "bun run --parallel check:watch start",
-    "fmt": "prettier --write .",
-    "fmt:check": "prettier --check .",
-    "lint": "eslint ./src",
+    "fmt": "bun fmt --no-script .",
+    "fmt:check": "bun fmt --no-script --check .",
+    "lint": "bun lint --no-script ./src",
     "og": "node scripts/generate-og-image.js",
     "pdf": "bun run astro:build && node scripts/generate-pdf.js",
     "preview": "astro preview",
     "size": "size-limit",
     "start": "astro dev",
     "test:e2e": "playwright test",
-    "tsc": "tsc --noEmit"
+    "tsc": "bun check --no-script"
   },
   "dependencies": {
     "@astrojs/check": "0.9.10",
@@ -51,6 +51,7 @@
     "typescript": "6.0.3"
   },
   "engines": {
+    "bun": ">=1.5.0",
     "node": "^22.22.3 || ^24.16.0 || >=26.3.0"
   },
   "size-limit": [
