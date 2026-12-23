@@ -11,18 +11,17 @@
     "check": "astro check",
     "check:i18n": "node scripts/check-i18n-parity.mjs",
     "check:watch": "astro check --watch",
-    "ci": "bun run fmt:check && bun run lint && bun run check && bun run tsc && bun run check:i18n && bun run build",
+    "ci": "bun run fmt:check && bun run check && bun run lint && bun run check:i18n && bun run build",
     "dev": "bun run --parallel check:watch start",
     "fmt": "bun fmt --no-script .",
     "fmt:check": "bun fmt --no-script --check .",
-    "lint": "bun lint --no-script ./src",
+    "lint": "bun lint --no-script --type-aware --type-check ./src",
     "og": "node scripts/generate-og-image.js",
     "pdf": "bun run astro:build && node scripts/generate-pdf.js",
     "preview": "astro preview",
     "size": "size-limit",
     "start": "astro dev",
-    "test:e2e": "playwright test",
-    "tsc": "bun check --no-script"
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@astrojs/check": "0.9.10",
