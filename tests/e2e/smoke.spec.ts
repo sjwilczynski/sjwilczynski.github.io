@@ -75,6 +75,83 @@ test.describe("Smoke tests", () => {
     await expect(page.locator(".timeline-date").first()).toHaveText(
       /\d{2}\/\d{2}\/\d{4}/,
     );
+
+    // The guitar icon symbol is emitted once and reused across every concert
+    // item with a real rendered box (catching broken <use> references).
+    await expect(
+      page.locator('#concertsList symbol[id*="guitar"]'),
+    ).toHaveCount(1);
+    const icons = page.locator("#concertsList .timeline-icon svg");
+    expect(await icons.count()).toBeGreaterThan(1);
+    const secondIconBox = await icons.nth(1).boundingBox();
+    expect(secondIconBox?.width ?? 0).toBeGreaterThan(0);
+    expect(secondIconBox?.height ?? 0).toBeGreaterThan(0);
+  });
+
+  test("non-home routes ship zero JavaScript and only preload used normal-style fonts", async ({
+    page,
+  }) => {
+    const getPreloadedFontFaces = () =>
+      page.evaluate(() => {
+        const preloadedUrls = Array.from(
+          document.querySelectorAll<HTMLLinkElement>(
+            'link[rel="preload"][as="font"]',
+          ),
+        ).map((link) => new URL(link.href).pathname);
+
+        const faces: { url: string; family: string; style: string }[] = [];
+        for (const sheet of document.styleSheets) {
+          let rules: CSSRuleList;
+          try {
+            rules = sheet.cssRules;
+          } catch {
+            continue;
+          }
+          for (const rule of rules) {
+            if (rule instanceof CSSFontFaceRule) {
+              const src = rule.style.getPropertyValue("src");
+              const match = src.match(/url\(["']?([^"')]+)["']?\)/);
+              if (match?.[1]) {
+                faces.push({
+                  url: new URL(match[1], location.origin).pathname,
+                  family: rule.style.getPropertyValue("font-family"),
+                  style: rule.style.getPropertyValue("font-style"),
+                });
+              }
+            }
+          }
+        }
+        return preloadedUrls.map((url) => ({
+          url,
+          faces: faces.filter((face) => face.url === url),
+        }));
+      });
+
+    // Home preloads only normal-style fonts (no eager italic Mulish preload).
+    const homePreloads = await getPreloadedFontFaces();
+    expect(homePreloads.length).toBeGreaterThan(0);
+    for (const preload of homePreloads) {
+      expect(preload.faces.length).toBeGreaterThan(0);
+      expect(preload.faces.every((f) => f.style === "normal")).toBe(true);
+    }
+
+    // Printable CV routes and /404 must not load ClientRouter or any JS.
+    for (const route of ["/cv", "/pl/cv", "/404"]) {
+      await page.goto(route);
+      await expect(page.locator("script")).toHaveCount(0);
+
+      const preloads = await getPreloadedFontFaces();
+      expect(preloads.length).toBeGreaterThan(0);
+      for (const preload of preloads) {
+        expect(preload.faces.length).toBeGreaterThan(0);
+        expect(preload.faces.every((f) => f.style === "normal")).toBe(true);
+        if (route !== "/404") {
+          expect(preload.faces.every((f) => !/Saira/i.test(f.family))).toBe(
+            true,
+          );
+        }
+      }
+    }
   });
 
   // Characterization tests locking the content-model rendering: project link

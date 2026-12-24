@@ -15,7 +15,7 @@
     "dev": "bun run --parallel check:watch start",
     "fmt": "bun fmt --no-script .",
     "fmt:check": "bun fmt --no-script --check .",
-    "lint": "bun lint --no-script --type-aware --type-check ./src",
+    "lint": "bun lint --no-script --type-aware --type-check ./src ./tests ./scripts .size-limit.mjs",
     "og": "node scripts/generate-og-image.js",
     "pdf": "bun run astro:build && node scripts/generate-pdf.js",
     "preview": "astro preview",
@@ -24,13 +24,13 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@astrojs/check": "0.9.10",
     "@astrojs/mdx": "8.0.0",
     "@astrojs/sitemap": "^3.7.4",
     "astro": "7.3.1",
     "astro-icon": "1.2.0"
   },
   "devDependencies": {
+    "@astrojs/check": "0.9.10",
     "@eslint/js": "^10.0.1",
     "@iconify-json/fa": "^1.2.2",
     "@iconify-json/fa-solid": "^1.2.2",
@@ -42,27 +42,15 @@
     "eslint-plugin-astro": "^3.1.0",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "globals": "^17.12.0",
-    "playwright": "^1.63.0",
     "prettier": "3.9.6",
     "prettier-plugin-astro": "^0.14.1",
     "prettier-plugin-packagejson": "^3.0.2",
+    "sharp": "^0.35.4",
     "size-limit": "^13.0.3",
     "typescript": "6.0.3"
   },
   "engines": {
     "bun": ">=1.5.0",
     "node": "^22.22.3 || ^24.16.0 || >=26.3.0"
-  },
-  "size-limit": [
-    {
-      "name": "CSS",
-      "path": "dist/**/*.css",
-      "limit": "6 KB"
-    },
-    {
-      "name": "JS",
-      "path": "dist/**/*.js",
-      "limit": "6 KB"
-    }
-  ]
+  }
 }

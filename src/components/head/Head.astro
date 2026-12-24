@@ -1,6 +1,5 @@
 ---
 import { Font } from "astro:assets";
-import { ClientRouter } from "astro:transitions";
 
 export type Props = {
   fullName: string;
@@ -14,6 +13,8 @@ export type Props = {
   /** schema.org JSON-LD object injected as <script type="application/ld+json">. */
   structuredData?: Record<string, unknown>;
   theme?: boolean;
+  /** Include the Saira Extra Condensed heading font (unused on printable CV). */
+  headingFont?: boolean;
   /** Page locale; controls <html lang> upstream and og:locale here. */
   lang?: "en" | "pl";
   /** hreflang alternates for bilingual pages. */
@@ -32,6 +33,7 @@ const {
   noindex = false,
   structuredData,
   theme = false,
+  headingFont = true,
   lang = "en",
   alternates = [],
 } = Astro.props;
@@ -56,7 +58,7 @@ const ogLocaleAlt = lang === "pl" ? "en_US" : "pl_PL";
 
 <head>
   {theme && <script is:inline set:html={themeScript} />}
-  <ClientRouter />
+  <slot />
   <meta charset="utf-8" />
   <meta
     name="viewport"
@@ -76,8 +78,8 @@ const ogLocaleAlt = lang === "pl" ? "en_US" : "pl_PL";
   }
 
   <link rel="shortcut icon" href="/img/favicon.ico" />
-  <Font cssVariable="--font-heading" preload />
-  <Font cssVariable="--font-body" preload />
+  {headingFont && <Font cssVariable="--font-heading" preload />}
+  <Font cssVariable="--font-body" preload={[{ style: "normal" }]} />
 
   <meta property="og:type" content={ogType} />
   <meta property="og:site_name" content={fullName} />

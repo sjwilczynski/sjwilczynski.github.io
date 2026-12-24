@@ -1,4 +1,0 @@
-- add photo on mobile navigation as well
-- (maybe) integrate astro db for view count?
-- read more about astro actions
-- add dark mode toggle

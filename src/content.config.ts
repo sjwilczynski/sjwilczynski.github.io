@@ -55,7 +55,6 @@ export const projectSchema = z.object({
 export const resumeListElementSchema = z.object({
   id: z.number(),
   description: z.string(),
-  title: z.string().optional(),
   date: z.string().optional(),
   iconName: z.string().optional(),
   iconClassName: z.string().optional(),

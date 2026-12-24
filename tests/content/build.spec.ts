@@ -102,7 +102,8 @@ test("CV selection is independent of translated headings and social icons", asyn
   }
 });
 
-test("invalid concert dates stop the content build with an actionable error", async ({}, testInfo) => {
+test("invalid concert dates stop the content build with an actionable error", async () => {
+  const testInfo = test.info();
   test.setTimeout(60_000);
   const fixture = await createSiteFixture(testInfo.outputPath("site"));
   await writeFile(
