@@ -2,13 +2,16 @@
 import Icon from "./Icon.astro";
 
 export type Props = {
+  id?: string;
   iconName: string;
   link: string;
   title: string;
   download?: boolean;
 };
 
-const { iconName, link, title, download = false } = Astro.props;
+const { id, iconName, link, title, download = false } = Astro.props;
+const slug = (id ?? iconName).replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+const tooltipId = `social-tip-${slug}`;
 ---
 
 <style>
@@ -26,8 +29,10 @@ const { iconName, link, title, download = false } = Astro.props;
     line-height: 3.5rem;
     margin-right: 1rem;
     padding-bottom: 0;
+    interest-delay-start: 0.05s;
+    interest-delay-end: 0.2s;
 
-    &:last-child {
+    &:last-of-type {
       margin-right: 0;
     }
 
@@ -36,8 +41,7 @@ const { iconName, link, title, download = false } = Astro.props;
     }
   }
 
-  /* "Boop": the circle lifts and the glyph springs/tilts inside it on hover.
-     The glyph (not the link) carries the rotation so the tooltip stays upright. */
+  /* "Boop": the circle lifts and the glyph springs/tilts inside it on hover. */
   @media (prefers-reduced-motion: no-preference) {
     .icon-with-link {
       transition:
@@ -60,14 +64,20 @@ const { iconName, link, title, download = false } = Astro.props;
     }
   }
 
-  /* CSS-only tooltip: no JS, shown on hover and keyboard focus. The accessible
-     name still comes from aria-label. */
-  .icon-with-link::after {
-    content: attr(data-tooltip);
-    position: absolute;
-    left: 50%;
-    bottom: calc(100% + 0.6rem);
-    transform: translateX(-50%) translateY(0.25rem);
+  /* Accessible WCAG 1.4.13 tooltip: native popover="hint" + interestfor +
+     CSS Anchor Positioning. Kept out of layout while closed (UA display:none),
+     dismissible with Escape, hoverable via symmetric block-padding bridge, and
+     auto-flips cleanly inside the viewport. */
+  .icon-tooltip {
+    padding: 0;
+    border: none;
+    background: transparent;
+    overflow: visible;
+    color: var(--on-accent);
+  }
+
+  .icon-tooltip-inner {
+    display: block;
     background-color: var(--icon-bg);
     color: var(--on-accent);
     font-size: 0.78rem;
@@ -75,62 +85,46 @@ const { iconName, link, title, download = false } = Astro.props;
     white-space: nowrap;
     padding: 0.4rem 0.55rem;
     border-radius: 0.375rem;
-    /* Kept out of layout while hidden so the (nowrap, off-screen-centered)
-       tooltip can't widen the page and cause horizontal scroll on phones. */
-    display: none;
-    opacity: 0;
-    pointer-events: none;
-    transition:
-      opacity 0.15s ease,
-      transform 0.15s ease,
-      display 0.15s allow-discrete;
-    z-index: 5;
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--shadow) 65%, transparent);
   }
 
-  .icon-with-link::before {
-    content: "";
-    position: absolute;
-    left: 50%;
-    bottom: calc(100% + 0.2rem);
-    transform: translateX(-50%) translateY(0.25rem);
-    border: 0.375rem solid transparent;
-    border-top-color: var(--icon-bg);
-    display: none;
-    opacity: 0;
-    pointer-events: none;
-    transition:
-      opacity 0.15s ease,
-      transform 0.15s ease,
-      display 0.15s allow-discrete;
-    z-index: 5;
+  @supports (position-area: block-start) {
+    .icon-tooltip {
+      inset: auto;
+      margin: 0;
+      padding-block: 0.45rem;
+      position-area: block-start span-all;
+      justify-self: anchor-center;
+      position-try-fallbacks: flip-block;
+    }
   }
 
-  .icon-with-link:hover::after,
-  .icon-with-link:focus-visible::after,
-  .icon-with-link:hover::before,
-  .icon-with-link:focus-visible::before {
-    display: block;
+  .icon-tooltip:popover-open {
     opacity: 1;
-    transform: translateX(-50%) translateY(0);
+    transform: translateY(0);
+    transition:
+      opacity 0.15s ease,
+      transform 0.15s ease,
+      display 0.15s allow-discrete,
+      overlay 0.15s allow-discrete;
   }
 
-  /* Starting values for the show transition, since the tooltip animates in
-     from `display: none` (which otherwise skips the transition). */
   @starting-style {
-    .icon-with-link:hover::after,
-    .icon-with-link:focus-visible::after,
-    .icon-with-link:hover::before,
-    .icon-with-link:focus-visible::before {
+    .icon-tooltip:popover-open {
       opacity: 0;
-      transform: translateX(-50%) translateY(0.25rem);
+      transform: translateY(0.25rem);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .icon-with-link::after,
-    .icon-with-link::before {
+    .icon-tooltip:popover-open {
       transition: opacity 0.15s ease;
-      transform: translateX(-50%);
+    }
+
+    @starting-style {
+      .icon-tooltip:popover-open {
+        transform: none;
+      }
     }
   }
 </style>
@@ -139,8 +133,88 @@ const { iconName, link, title, download = false } = Astro.props;
   href={link}
   class="icon-with-link"
   aria-label={title}
-  data-tooltip={title}
-  {...download ? { download: true } : {}}
+  style={`anchor-name: --${tooltipId}`}
+  {...{ interestfor: tooltipId }}
+  {...download ? { download: true, "data-astro-prefetch": "false" } : {}}
 >
   <Icon name={iconName} />
 </a>
+<span
+  id={tooltipId}
+  class="icon-tooltip"
+  style={`position-anchor: --${tooltipId}`}
+  {...{ popover: "hint" }}
+>
+  <span class="icon-tooltip-inner">{title}</span>
+</span>
+
+<script>
+  // Progressive fallback for browsers that support Popover but lack native
+  // `interestfor` (Firefox/Safari). Native browsers skip this completely.
+  let tooltipController: AbortController | null = null;
+
+  function initTooltipFallback() {
+    if ("interestForElement" in HTMLAnchorElement.prototype) return;
+    tooltipController?.abort();
+    tooltipController = new AbortController();
+    const { signal } = tooltipController;
+
+    if (!CSS.supports("position-area: block-start")) {
+      for (const trigger of document.querySelectorAll<HTMLAnchorElement>(
+        "a[interestfor]",
+      )) {
+        const label = trigger.getAttribute("aria-label");
+        if (label) trigger.title = label;
+      }
+      return;
+    }
+
+    for (const trigger of document.querySelectorAll<HTMLAnchorElement>(
+      "a[interestfor]",
+    )) {
+      const tipId = trigger.getAttribute("interestfor");
+      const tip = tipId ? document.getElementById(tipId) : null;
+      if (!tip || typeof tip.showPopover !== "function") continue;
+
+      let hideTimer: ReturnType<typeof setTimeout> | undefined;
+      const show = () => {
+        clearTimeout(hideTimer);
+        if (!tip.matches(":popover-open")) {
+          try {
+            tip.showPopover();
+          } catch {
+            /* ignore if already open or disconnected */
+          }
+        }
+      };
+      const scheduleHide = () => {
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => {
+          if (tip.matches(":popover-open")) tip.hidePopover();
+        }, 150);
+      };
+
+      trigger.addEventListener("pointerenter", show, { signal });
+      trigger.addEventListener("focus", show, { signal });
+      trigger.addEventListener("pointerleave", scheduleHide, { signal });
+      trigger.addEventListener("blur", scheduleHide, { signal });
+      tip.addEventListener("pointerenter", show, { signal });
+      tip.addEventListener("pointerleave", scheduleHide, { signal });
+    }
+
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key !== "Escape") return;
+        for (const openTip of document.querySelectorAll<HTMLElement>(
+          ".icon-tooltip:popover-open",
+        )) {
+          openTip.hidePopover();
+        }
+      },
+      { signal },
+    );
+  }
+
+  document.addEventListener("astro:page-load", initTooltipFallback);
+</script>

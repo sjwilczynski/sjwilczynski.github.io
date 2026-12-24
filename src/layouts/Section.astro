@@ -1,10 +1,14 @@
 ---
+import ResumeItemView from "./ResumeItemView.astro";
+import type { ResumeEntry } from "@data/types";
+
 export type Props = {
   id: string;
   title?: string | undefined;
+  resumeItems?: ResumeEntry[];
 };
 
-const { id, title } = Astro.props;
+const { id, title, resumeItems } = Astro.props;
 ---
 
 <style>
@@ -87,6 +91,7 @@ const { id, title } = Astro.props;
 <section id={id}>
   <div class="section-inner">
     {title && <h2>{title}</h2>}
+    {resumeItems?.map((entry) => <ResumeItemView entry={entry} />)}
     <slot />
   </div>
 </section>

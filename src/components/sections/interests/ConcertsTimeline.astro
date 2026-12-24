@@ -41,21 +41,12 @@ const hideLabel = t("concerts.hide");
   OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
   WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 -->
-<div style="display: grid; margin-bottom: 0.5rem;">
-  <button
-    type="button"
-    id="concertsToggle"
-    class="concerts-toggle"
-    aria-expanded="false"
-    aria-controls="concertsList"
-    data-show-label={showLabel}
-    data-hide-label={hideLabel}
-  >
-    {showLabel}
-  </button>
-</div>
+<details class="concerts-details">
+  <summary class="concerts-toggle">
+    <span class="concerts-label--show">{showLabel}</span>
+    <span class="concerts-label--hide">{hideLabel}</span>
+  </summary>
 
-<div id="concertsList" hidden>
   <ul class="timeline">
     {
       concerts.map((concert) => (
@@ -79,63 +70,15 @@ const hideLabel = t("concerts.hide");
       ))
     }
   </ul>
-</div>
-
-<script>
-  function initTimelineAnimations() {
-    const items = document.querySelectorAll(".timeline-element");
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("visible");
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { rootMargin: "0px 0px -40px 0px" },
-    );
-
-    items.forEach((item) => observer.observe(item));
-  }
-
-  function initConcertsToggle() {
-    const toggle = document.getElementById("concertsToggle");
-    const list = document.getElementById("concertsList");
-    const showLabel = toggle?.dataset.showLabel ?? "";
-    const hideLabel = toggle?.dataset.hideLabel ?? "";
-    toggle?.addEventListener("click", () => {
-      const isHidden = list?.hasAttribute("hidden");
-      if (isHidden) {
-        list?.removeAttribute("hidden");
-        toggle.textContent = hideLabel;
-        toggle.setAttribute("aria-expanded", "true");
-        initTimelineAnimations();
-      } else {
-        list?.setAttribute("hidden", "");
-        toggle.textContent = showLabel;
-        toggle.setAttribute("aria-expanded", "false");
-        // Reset animations so they replay on next open
-        document.querySelectorAll(".timeline-element.visible").forEach((el) => {
-          el.classList.remove("visible");
-        });
-      }
-      const prefersReducedMotion = window.matchMedia(
-        "(prefers-reduced-motion: reduce)",
-      ).matches;
-      document.querySelector("#interests")?.scrollIntoView({
-        behavior: prefersReducedMotion ? "instant" : "smooth",
-      });
-    });
-  }
-  // Re-bind on every navigation so the concerts toggle keeps working after a
-  // language switch: <ClientRouter /> swaps this section's DOM without re-running
-  // bundled module scripts. astro:page-load also fires on the initial load.
-  document.addEventListener("astro:page-load", initConcertsToggle);
-</script>
+</details>
 
 <style>
+  .concerts-details {
+    margin-bottom: 0.5rem;
+  }
+
   .concerts-toggle {
+    list-style: none;
     display: block;
     width: 100%;
     margin-top: 0.5rem;
@@ -148,10 +91,47 @@ const hideLabel = t("concerts.hide");
     cursor: pointer;
     font-size: 1rem;
     font-weight: 500;
+    text-align: center;
+  }
+
+  .concerts-toggle::-webkit-details-marker {
+    display: none;
   }
 
   .concerts-toggle:hover {
     background-color: var(--accent-fill-hover);
+  }
+
+  .concerts-label--hide {
+    display: none;
+  }
+
+  .concerts-details[open] > .concerts-toggle .concerts-label--show {
+    display: none;
+  }
+
+  .concerts-details[open] > .concerts-toggle .concerts-label--hide {
+    display: inline;
+  }
+
+  /* Smooth native <details> disclosure while preserving Find-in-page. */
+  .concerts-details::details-content {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    contain: layout;
+  }
+
+  .concerts-details:not([open])::details-content {
+    block-size: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .concerts-details::details-content {
+      transition-property: block-size, content-visibility;
+      transition-duration: 0.3s;
+      transition-timing-function: ease-in-out;
+      transition-behavior: allow-discrete;
+    }
   }
 
   /* Timeline container */
@@ -360,29 +340,35 @@ const hideLabel = t("concerts.hide");
     }
   }
 
-  /* Animations */
-  .timeline-element .timeline-icon,
-  .timeline-element .timeline-content {
-    opacity: 0;
-  }
+  /* Scroll-driven reveal: written as longhands (never `animation` shorthand)
+     so esbuild minification cannot fold `animation-timeline` into invalid CSS.
+     Visible by default for browsers without scroll-driven animations or with
+     prefers-reduced-motion. */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .timeline-icon {
+        animation-name: bounce-icon;
+        animation-duration: auto;
+        animation-timing-function: ease;
+        animation-fill-mode: both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 100%;
+      }
 
-  .timeline-element.visible .timeline-icon {
-    animation: bounce-icon 0.6s forwards;
-  }
+      .timeline-content {
+        animation-name: slide-in-right;
+        animation-duration: auto;
+        animation-timing-function: ease;
+        animation-fill-mode: both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 100%;
+      }
 
-  .timeline-element.visible .timeline-content {
-    animation: slide-in-left 0.6s forwards;
-  }
-
-  @media only screen and (min-width: 1170px) {
-    .timeline-element:nth-child(even).visible .timeline-content {
-      animation: slide-in-right 0.6s forwards;
-    }
-  }
-
-  @media only screen and (max-width: 1169px) {
-    .timeline-element.visible .timeline-content {
-      animation: slide-in-right 0.6s forwards;
+      @media only screen and (min-width: 1170px) {
+        .timeline-element:nth-child(odd) .timeline-content {
+          animation-name: slide-in-left;
+        }
+      }
     }
   }
 
@@ -428,14 +414,6 @@ const hideLabel = t("concerts.hide");
     100% {
       opacity: 1;
       transform: translateX(0);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .timeline-element .timeline-icon,
-    .timeline-element .timeline-content {
-      opacity: 1;
-      animation: none !important;
     }
   }
 </style>

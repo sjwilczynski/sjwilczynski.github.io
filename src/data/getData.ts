@@ -1,9 +1,7 @@
 import { getCollection, getEntry } from "astro:content";
+import { compareConcertsNewestFirst, formatConcertDate } from "./concerts";
 import type { Concert, Podcast, ResumeList, SkillGroup } from "./types";
 import type { Lang } from "@i18n/ui";
-
-// Concert dates are formatted to match the page language.
-const DATE_LOCALE: Record<Lang, string> = { en: "en-GB", pl: "pl-PL" };
 
 const bySortOrder = (
   a: { data: { sortOrder: number } },
@@ -33,64 +31,74 @@ function pickLocale<T extends { id: string }>(entries: T[], lang: Lang): T[] {
 }
 
 export const getData = async (lang: Lang) => {
-  const aboutEntry =
-    (await getEntry("about", lang)) ?? (await getEntry("about", "en"));
+  const [
+    aboutLocalized,
+    aboutFallback,
+    socialMediaEntries,
+    experienceEntries,
+    educationEntries,
+    researchEntries,
+    allProjectEntries,
+    achievementsLocalized,
+    achievementsFallback,
+    skillEntries,
+    concertEntries,
+    podcastEntries,
+  ] = await Promise.all([
+    getEntry("about", lang),
+    lang === "en" ? Promise.resolve(undefined) : getEntry("about", "en"),
+    getCollection("social-media"),
+    getCollection("experience"),
+    getCollection("education"),
+    getCollection("research"),
+    getCollection("projects"),
+    getEntry("achievements", lang),
+    lang === "en" ? Promise.resolve(undefined) : getEntry("achievements", "en"),
+    getCollection("skills"),
+    getCollection("concerts"),
+    getCollection("podcasts"),
+  ]);
+
+  const aboutEntry = aboutLocalized ?? aboutFallback;
   if (!aboutEntry) throw new Error("About data not found");
   const about = aboutEntry.data;
 
+  const achievementsEntry = achievementsLocalized ?? achievementsFallback;
+  if (!achievementsEntry) throw new Error("Achievements data not found");
+  const achievementResumeList: ResumeList = achievementsEntry.data;
+
   // social-media / concerts / podcasts are language-neutral single files.
-  const socialMediaEntries = await getCollection("social-media");
   const socialMedias = socialMediaEntries.map((entry) => ({
     id: entry.id,
     ...entry.data,
   }));
 
-  const experienceResumeItems = pickLocale(
-    await getCollection("experience"),
-    lang,
-  ).sort(bySortOrder);
-
-  const educationResumeItems = pickLocale(
-    await getCollection("education"),
-    lang,
-  ).sort(bySortOrder);
-
-  const researchResumeItems = pickLocale(
-    await getCollection("research"),
-    lang,
-  ).sort(bySortOrder);
-
-  const projectEntries = pickLocale(await getCollection("projects"), lang).sort(
+  const experienceResumeItems = pickLocale(experienceEntries, lang).sort(
     bySortOrder,
   );
+  const educationResumeItems = pickLocale(educationEntries, lang).sort(
+    bySortOrder,
+  );
+  const researchResumeItems = pickLocale(researchEntries, lang).sort(
+    bySortOrder,
+  );
+  const projectEntries = pickLocale(allProjectEntries, lang).sort(bySortOrder);
 
-  const achievementsEntry =
-    (await getEntry("achievements", lang)) ??
-    (await getEntry("achievements", "en"));
-  if (!achievementsEntry) throw new Error("Achievements data not found");
-  const achievementResumeList: ResumeList = achievementsEntry.data;
-
-  const skillsResumeLists: SkillGroup[] = pickLocale(
-    await getCollection("skills"),
-    lang,
-  )
+  const skillsResumeLists: SkillGroup[] = pickLocale(skillEntries, lang)
     .sort(byNumericPrefix)
     .map((entry) => entry.data);
 
-  const concertEntries = await getCollection("concerts");
-  const concerts: Concert[] = concertEntries
-    .sort(byNumericId)
+  const concerts: Concert[] = [...concertEntries]
+    .sort(compareConcertsNewestFirst)
     .map((entry) => ({
       id: Number(entry.id),
-      date: getConcertDate(entry.data.startDate, entry.data.endDate, lang),
+      date: formatConcertDate(entry.data.startDate, entry.data.endDate, lang),
       title: entry.data.title,
       location: entry.data.location,
       description: entry.data.description,
-    }))
-    .reverse();
+    }));
 
-  const podcastEntries = await getCollection("podcasts");
-  const podcasts: Podcast[] = podcastEntries
+  const podcasts: Podcast[] = [...podcastEntries]
     .sort(bySortOrder)
     .map((entry) => entry.data);
 
@@ -108,17 +116,4 @@ export const getData = async (lang: Lang) => {
   };
 };
 
-// concerts use the numeric file id ("0","1",...) from the file() loader.
-const byNumericId = (a: { id: string }, b: { id: string }) =>
-  Number(a.id) - Number(b.id);
-
-function dateToLocalizedString(date: Date, lang: Lang) {
-  return date.toLocaleDateString(DATE_LOCALE[lang]);
-}
-function getConcertDate(startDate: Date, endDate: Date, lang: Lang): string {
-  return startDate.getTime() === endDate.getTime()
-    ? dateToLocalizedString(startDate, lang)
-    : dateToLocalizedString(startDate, lang) +
-        " - " +
-        dateToLocalizedString(endDate, lang);
-}
+export type SiteData = Awaited<ReturnType<typeof getData>>;

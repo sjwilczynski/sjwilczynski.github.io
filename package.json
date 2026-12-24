@@ -11,7 +11,7 @@
     "check": "astro check",
     "check:i18n": "node scripts/check-i18n-parity.mjs",
     "check:watch": "astro check --watch",
-    "ci": "bun run fmt:check && bun run check && bun run lint && bun run check:i18n && bun run build",
+    "ci": "bun run fmt:check && bun run check && bun run lint && bun run check:i18n && bun run build && bun run test",
     "dev": "bun run --parallel check:watch start",
     "fmt": "bun fmt --no-script .",
     "fmt:check": "bun fmt --no-script --check .",
@@ -21,6 +21,7 @@
     "preview": "astro preview",
     "size": "size-limit",
     "start": "astro dev",
+    "test": "bun test tests/unit tests/content",
     "test:e2e": "playwright test"
   },
   "dependencies": {
@@ -36,6 +37,7 @@
     "@iconify-json/fa-solid": "^1.2.2",
     "@playwright/test": "^1.63.0",
     "@size-limit/preset-app": "^13.0.3",
+    "@types/bun": "^1.5.0",
     "@typescript-eslint/eslint-plugin": "^8.69.0",
     "@typescript-eslint/parser": "^8.69.0",
     "eslint": "^10.10.0",

@@ -1,4 +1,7 @@
 import { z } from "astro/zod";
+import type { Lang } from "@i18n/ui";
+
+const DATE_LOCALE: Record<Lang, string> = { en: "en-GB", pl: "pl-PL" };
 
 const concertDateSchema = z
   .string()
@@ -37,3 +40,26 @@ export const concertSchema = z
     message: "Concert end date must not precede its start date",
     path: ["endDate"],
   });
+
+export function compareConcertsNewestFirst(
+  a: { id: string; data: { startDate: Date; endDate: Date } },
+  b: { id: string; data: { startDate: Date; endDate: Date } },
+): number {
+  return (
+    b.data.startDate.getTime() - a.data.startDate.getTime() ||
+    b.data.endDate.getTime() - a.data.endDate.getTime() ||
+    Number(b.id) - Number(a.id)
+  );
+}
+
+export function formatConcertDate(
+  startDate: Date,
+  endDate: Date,
+  lang: Lang,
+): string {
+  const locale = DATE_LOCALE[lang];
+  const start = startDate.toLocaleDateString(locale);
+  return startDate.getTime() === endDate.getTime()
+    ? start
+    : `${start} - ${endDate.toLocaleDateString(locale)}`;
+}

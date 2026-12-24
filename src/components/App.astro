@@ -2,19 +2,17 @@
 import Navigation from "./navigation/Navigation.astro";
 import AboutSection from "./sections/about/AboutSection.astro";
 import ResumeListView from "@layouts/ResumeListView.astro";
-import ProjectsList from "@layouts/ProjectsList.astro";
-import ResumeSection from "@layouts/ResumeSection.astro";
-import Skills from "./sections/skills/Skills.astro";
+import Section from "@layouts/Section.astro";
 import InterestsEn from "./sections/interests/InterestsEn.mdx";
 import InterestsPl from "./sections/interests/InterestsPl.mdx";
 import ThemeToggle from "./theme/ThemeToggle.astro";
 import LanguageToggle from "./i18n/LanguageToggle.astro";
 import "@styles/global.css";
-import { getData } from "@data/getData";
+import type { SiteData } from "@data/getData";
 import { useTranslations, type Lang } from "@i18n/ui";
 
-export type Props = { lang: Lang };
-const { lang } = Astro.props;
+export type Props = { lang: Lang; data: SiteData };
+const { lang, data } = Astro.props;
 const t = useTranslations(lang);
 
 const sections = {
@@ -39,7 +37,7 @@ const {
   socialMedias,
   concerts,
   podcasts,
-} = await getData(lang);
+} = data;
 
 const fullName = about.name + " " + about.surname;
 const cvPdfHref = lang === "pl" ? "/cv-pl.pdf" : "/cv.pdf";
@@ -58,49 +56,49 @@ const Interests = lang === "pl" ? InterestsPl : InterestsEn;
   </Fragment>
 </Navigation>
 <main>
-  <ResumeSection id="about">
+  <Section id="about">
     <AboutSection
       about={about}
       socialMedias={socialMedias}
       cvPdfHref={cvPdfHref}
       cvPdfTitle={cvPdfTitle}
     />
-  </ResumeSection>
+  </Section>
 
-  <ResumeSection
+  <Section
     id="experience"
     title={sections.experience}
     resumeItems={experienceResumeItems}
   />
 
-  <ResumeSection
+  <Section
     id="education"
     title={sections.education}
     resumeItems={educationResumeItems}
   />
 
-  <ResumeSection id="projects" title={sections.projects}>
-    <ProjectsList projects={projectEntries} />
+  <Section id="projects" title={sections.projects}>
+    <ResumeListView projects={projectEntries} />
     {t("projects.moreCodePrefix")}<a href={about.githubUrl}
       >{t("projects.moreCodeLink")}</a
     >
-  </ResumeSection>
+  </Section>
 
-  <ResumeSection
+  <Section
     id="research"
     title={sections.research}
     resumeItems={researchResumeItems}
   />
 
-  <ResumeSection id="skills" title={sections.skills}>
-    {skillsResumeLists.map((skills) => <Skills skills={skills} />)}
-  </ResumeSection>
+  <Section id="skills" title={sections.skills}>
+    {skillsResumeLists.map((skills) => <ResumeListView {...skills} />)}
+  </Section>
 
-  <ResumeSection id="achievements" title={sections.achievements}>
+  <Section id="achievements" title={sections.achievements}>
     <ResumeListView {...achievementResumeList} />
-  </ResumeSection>
+  </Section>
 
-  <ResumeSection id="interests" title={sections.interests}>
+  <Section id="interests" title={sections.interests}>
     <Interests concerts={concerts} podcasts={podcasts} lang={lang} />
-  </ResumeSection>
+  </Section>
 </main>

@@ -60,35 +60,76 @@ test.describe("Smoke tests", () => {
     await expect(skillsLink).toHaveAttribute("aria-current", "location");
   });
 
-  test("concerts toggle shows timeline", async ({ page }) => {
+  test("concerts disclosure expands, collapses, preserves newest-first order, and works after EN->PL switch", async ({
+    page,
+  }) => {
     await page.locator("section#interests").scrollIntoViewIfNeeded();
 
-    const button = page.getByRole("button", { name: /concerts list/i });
-    await expect(button).toBeVisible();
+    const showToggle = page.getByText(
+      "Click here to view the full concerts list",
+    );
+    const hideToggle = page.getByText(
+      "Click here to hide the full concerts list",
+    );
+    const items = page.locator(".timeline-element");
 
-    await button.click();
+    await expect(showToggle).toBeVisible();
+    await expect(items.first()).toBeHidden();
 
-    const timelineElement = page.locator(".timeline-content");
-    await expect(timelineElement.first()).toBeVisible();
+    // Expand
+    await showToggle.click();
+    await expect(hideToggle).toBeVisible();
+    await expect(items.first()).toBeVisible();
 
-    // Concert dates use the en-GB locale (DD/MM/YYYY) to match <html lang="en">.
-    await expect(page.locator(".timeline-date").first()).toHaveText(
-      /\d{2}\/\d{2}\/\d{4}/,
+    // Newest concert first (en-GB DD/MM/YYYY), oldest last.
+    await expect(items.first().locator("h3")).toHaveText("Alter Bridge");
+    await expect(items.first().locator(".timeline-date--desktop")).toHaveText(
+      "27/01/2026",
+    );
+    await expect(items.last().locator("h3")).toHaveText("3-majówka");
+    await expect(items.last().locator(".timeline-date--desktop")).toHaveText(
+      "02/05/2010 - 03/05/2010",
     );
 
     // The guitar icon symbol is emitted once and reused across every concert
     // item with a real rendered box (catching broken <use> references).
     await expect(
-      page.locator('#concertsList symbol[id*="guitar"]'),
+      page.locator('.concerts-details symbol[id*="guitar"]'),
     ).toHaveCount(1);
-    const icons = page.locator("#concertsList .timeline-icon svg");
+    const icons = page.locator(".concerts-details .timeline-icon svg");
     expect(await icons.count()).toBeGreaterThan(1);
     const secondIconBox = await icons.nth(1).boundingBox();
     expect(secondIconBox?.width ?? 0).toBeGreaterThan(0);
     expect(secondIconBox?.height ?? 0).toBeGreaterThan(0);
+
+    // Collapse
+    await hideToggle.click();
+    await expect(showToggle).toBeVisible();
+    await expect(items.first()).toBeHidden();
+
+    // Switch EN -> PL via ClientRouter and verify concerts toggle works on /pl/.
+    await page.getByRole("link", { name: "Switch to Polish (PL)" }).click();
+    await expect(page).toHaveURL(/\/pl\/$/);
+    await page.locator("section#interests").scrollIntoViewIfNeeded();
+
+    const plShow = page.getByText(
+      "Kliknij, aby zobaczyć pełną listę koncertów",
+    );
+    const plHide = page.getByText("Kliknij, aby ukryć pełną listę koncertów");
+    await expect(plShow).toBeVisible();
+    await plShow.click();
+    await expect(plHide).toBeVisible();
+    await expect(items.first()).toBeVisible();
+    await expect(items.first().locator(".timeline-date--desktop")).toHaveText(
+      "27.01.2026",
+    );
+
+    await plHide.click();
+    await expect(plShow).toBeVisible();
+    await expect(items.first()).toBeHidden();
   });
 
-  test("non-home routes ship zero JavaScript and only preload used normal-style fonts", async ({
+  test("non-home routes avoid ClientRouter and only preload used normal-style fonts", async ({
     page,
   }) => {
     const getPreloadedFontFaces = () =>
@@ -135,10 +176,13 @@ test.describe("Smoke tests", () => {
       expect(preload.faces.every((f) => f.style === "normal")).toBe(true);
     }
 
-    // Printable CV routes and /404 must not load ClientRouter or any JS.
+    // Printable CV routes ship zero JS; /404 ships zero external JS bundles
+    // (only the tiny inline theme script to respect saved theme overrides).
     for (const route of ["/cv", "/pl/cv", "/404"]) {
       await page.goto(route);
-      await expect(page.locator("script")).toHaveCount(0);
+      await expect(
+        page.locator(route === "/404" ? "script[src]" : "script"),
+      ).toHaveCount(0);
 
       const preloads = await getPreloadedFontFaces();
       expect(preloads.length).toBeGreaterThan(0);
@@ -268,26 +312,75 @@ test.describe("Smoke tests", () => {
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth + 1);
   });
 
-  test("social icon tooltip stays hidden until hover, then reveals", async ({
+  test("social icon tooltip reveals on hover, stays hoverable, and dismisses with Escape", async ({
     page,
   }) => {
-    const icon = page.locator(".icon-with-link").first();
+    const icon = page.getByRole("link", { name: "LinkedIn" });
+    const tooltip = page.locator("#social-tip-linkedin");
 
-    // Hidden tooltips must not occupy layout (that is what caused the overflow),
-    // so they are `display:none` at rest rather than merely transparent.
-    const restDisplay = await icon.evaluate(
-      (el) => getComputedStyle(el, "::after").display,
-    );
-    expect(restDisplay).toBe("none");
+    await expect(tooltip).toBeHidden();
 
     await icon.hover();
-    await page.waitForTimeout(250);
-    const hoverState = await icon.evaluate((el) => {
-      const cs = getComputedStyle(el, "::after");
-      return { display: cs.display, opacity: cs.opacity };
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip).toHaveText("Linkedin");
+
+    // WCAG 1.4.13 Hoverable: moving pointer onto the tooltip keeps it open.
+    await tooltip.hover();
+    await expect(tooltip).toBeVisible();
+
+    // WCAG 1.4.13 Dismissible: Escape closes the tooltip without moving pointer.
+    await page.keyboard.press("Escape");
+    await expect(tooltip).toBeHidden();
+  });
+
+  test("social icon tooltip reveals on keyboard Tab and dismisses with Escape while keeping focus", async ({
+    page,
+  }) => {
+    const linkedin = page.getByRole("link", { name: "Linkedin" });
+    const tooltip = page.locator("#social-tip-linkedin");
+
+    for (let i = 0; i < 20; i++) {
+      await page.keyboard.press("Tab");
+      if (await linkedin.evaluate((el) => el === document.activeElement)) break;
+    }
+    await expect(linkedin).toBeFocused();
+    await expect(tooltip).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(tooltip).toBeHidden();
+    await expect(linkedin).toBeFocused();
+  });
+
+  test("social icon tooltip stays inside viewport on narrow mobile and flips near top edge", async ({
+    page,
+  }) => {
+    // Narrow mobile: rightmost tooltip ("Download CV (PDF)") stays inside [0, 320].
+    await page.setViewportSize({ width: 320, height: 760 });
+    await page.goto("/");
+    const cvLink = page.getByRole("link", { name: "Download CV (PDF)" });
+    const cvTip = page.locator("#social-tip-cv-pdf");
+    await cvLink.hover();
+    await expect(cvTip).toBeVisible();
+    const mobileBox = await cvTip.boundingBox();
+    if (!mobileBox) throw new Error("missing mobile tooltip box");
+    expect(mobileBox.x).toBeGreaterThanOrEqual(-1);
+    expect(mobileBox.x + mobileBox.width).toBeLessThanOrEqual(321);
+
+    // Top viewport edge: scroll the social icons flush to the top so the tooltip flips below.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/");
+    const linkedin = page.getByRole("link", { name: "LinkedIn" });
+    const tip = page.locator("#social-tip-linkedin");
+    await linkedin.evaluate((el) => {
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({ top, behavior: "instant" });
     });
-    expect(hoverState.display).not.toBe("none");
-    expect(Number(hoverState.opacity)).toBeGreaterThan(0);
+    await linkedin.hover();
+    await expect(tip).toBeVisible();
+    const iconBox = await linkedin.boundingBox();
+    const tipBox = await tip.boundingBox();
+    if (!iconBox || !tipBox) throw new Error("missing top-edge boxes");
+    expect(tipBox.y).toBeGreaterThanOrEqual(iconBox.y + iconBox.height - 2);
   });
 
   // The date-layout fix pairs each experience role with its own tenure inside
