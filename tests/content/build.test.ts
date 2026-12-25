@@ -172,14 +172,17 @@ describe("Astro build contracts", () => {
       ),
     );
     let errorText = "";
+    let succeeded = false;
     try {
       await exec("bun", ["run", "astro:build"], {
         cwd: fixture,
         timeout: 45_000,
       });
+      succeeded = true;
     } catch (err) {
       errorText = String(err) + ((err as { stderr?: string }).stderr ?? "");
     }
+    expect(succeeded).toBe(false);
     expect(errorText).toMatch(
       /startDate[\s\S]*Date does not exist in the calendar/,
     );

@@ -72,9 +72,104 @@ const hideLabel = t("concerts.hide");
   </ul>
 </details>
 
+<script>
+  let timelineObserver: IntersectionObserver | null = null;
+  let concertsController: AbortController | null = null;
+
+  function teardownConcerts() {
+    concertsController?.abort();
+    concertsController = null;
+    timelineObserver?.disconnect();
+    timelineObserver = null;
+  }
+
+  function initConcertsTimeline() {
+    teardownConcerts();
+
+    const details =
+      document.querySelector<HTMLDetailsElement>(".concerts-details");
+    const summary = details?.querySelector("summary");
+    if (!details || !summary) return;
+
+    // Gate initial opacity:0 on JS activation so users with JS disabled still
+    // get a fully visible native <details> timeline.
+    details.dataset.reveal = "";
+
+    concertsController = new AbortController();
+    const { signal } = concertsController;
+    const items = details.querySelectorAll<HTMLElement>(".timeline-element");
+    let scrollOnToggle = false;
+
+    const observeItems = () => {
+      timelineObserver?.disconnect();
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add("visible");
+              observer.unobserve(entry.target);
+            }
+          }
+        },
+        { rootMargin: "0px 0px -40px 0px" },
+      );
+      timelineObserver = observer;
+      items.forEach((item) => observer.observe(item));
+    };
+
+    summary.addEventListener(
+      "click",
+      () => {
+        scrollOnToggle = true;
+      },
+      { signal },
+    );
+
+    details.addEventListener(
+      "toggle",
+      () => {
+        if (details.open) {
+          observeItems();
+        } else {
+          timelineObserver?.disconnect();
+          timelineObserver = null;
+          items.forEach((el) => el.classList.remove("visible"));
+        }
+
+        if (scrollOnToggle) {
+          scrollOnToggle = false;
+          const prefersReducedMotion = window.matchMedia(
+            "(prefers-reduced-motion: reduce)",
+          ).matches;
+          const behavior = prefersReducedMotion ? "instant" : "smooth";
+          const interests = document.querySelector<HTMLElement>("#interests");
+          const introOffset = interests
+            ? details.getBoundingClientRect().top -
+              interests.getBoundingClientRect().top
+            : 0;
+          const target =
+            details.open && introOffset > window.innerHeight * 0.72
+              ? details
+              : (interests ?? details);
+          target.scrollIntoView({ behavior });
+        }
+      },
+      { signal },
+    );
+
+    // If <details> was already opened before astro:page-load (user clicked
+    // during slow load or browser auto-opened via #:~:text=), reveal it now.
+    if (details.open) observeItems();
+  }
+
+  document.addEventListener("astro:before-swap", teardownConcerts);
+  document.addEventListener("astro:page-load", initConcertsTimeline);
+</script>
+
 <style>
   .concerts-details {
     margin-bottom: 0.5rem;
+    scroll-margin-top: 4rem;
   }
 
   .concerts-toggle {
@@ -112,26 +207,6 @@ const hideLabel = t("concerts.hide");
 
   .concerts-details[open] > .concerts-toggle .concerts-label--hide {
     display: inline;
-  }
-
-  /* Smooth native <details> disclosure while preserving Find-in-page. */
-  .concerts-details::details-content {
-    interpolate-size: allow-keywords;
-    overflow: clip;
-    contain: layout;
-  }
-
-  .concerts-details:not([open])::details-content {
-    block-size: 0;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .concerts-details::details-content {
-      transition-property: block-size, content-visibility;
-      transition-duration: 0.3s;
-      transition-timing-function: ease-in-out;
-      transition-behavior: allow-discrete;
-    }
   }
 
   /* Timeline container */
@@ -340,34 +415,27 @@ const hideLabel = t("concerts.hide");
     }
   }
 
-  /* Scroll-driven reveal: written as longhands (never `animation` shorthand)
-     so esbuild minification cannot fold `animation-timeline` into invalid CSS.
-     Visible by default for browsers without scroll-driven animations or with
-     prefers-reduced-motion. */
+  /* One-shot 0.6s entrance animations driven by IntersectionObserver.
+     Only hidden prior to reveal when JS is active and motion is allowed. */
   @media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
-      .timeline-icon {
-        animation-name: bounce-icon;
-        animation-duration: auto;
-        animation-timing-function: ease;
-        animation-fill-mode: both;
-        animation-timeline: view();
-        animation-range: entry 0% entry 100%;
-      }
+    .concerts-details[data-reveal] .timeline-element .timeline-icon,
+    .concerts-details[data-reveal] .timeline-element .timeline-content {
+      opacity: 0;
+    }
 
-      .timeline-content {
-        animation-name: slide-in-right;
-        animation-duration: auto;
-        animation-timing-function: ease;
-        animation-fill-mode: both;
-        animation-timeline: view();
-        animation-range: entry 0% entry 100%;
-      }
+    .concerts-details[data-reveal] .timeline-element.visible .timeline-icon {
+      animation: bounce-icon 0.6s forwards;
+    }
 
-      @media only screen and (min-width: 1170px) {
-        .timeline-element:nth-child(odd) .timeline-content {
-          animation-name: slide-in-left;
-        }
+    .concerts-details[data-reveal] .timeline-element.visible .timeline-content {
+      animation: slide-in-right 0.6s forwards;
+    }
+
+    @media only screen and (min-width: 1170px) {
+      .concerts-details[data-reveal]
+        .timeline-element:nth-child(odd).visible
+        .timeline-content {
+        animation: slide-in-left 0.6s forwards;
       }
     }
   }

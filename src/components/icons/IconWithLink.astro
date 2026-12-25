@@ -2,21 +2,27 @@
 import Icon from "./Icon.astro";
 
 export type Props = {
-  id?: string;
   iconName: string;
   link: string;
   title: string;
   download?: boolean;
 };
 
-const { id, iconName, link, title, download = false } = Astro.props;
-const slug = (id ?? iconName).replace(/[^a-z0-9]+/gi, "-").toLowerCase();
-const tooltipId = `social-tip-${slug}`;
+const { iconName, link, title, download = false } = Astro.props;
 ---
 
 <style>
-  .icon-with-link {
+  .social-item {
     position: relative;
+    display: inline-block;
+    margin-right: 1rem;
+
+    &:last-child {
+      margin-right: 0;
+    }
+  }
+
+  .icon-with-link {
     display: inline-block;
     height: 3.5rem;
     width: 3.5rem;
@@ -27,14 +33,7 @@ const tooltipId = `social-tip-${slug}`;
     text-align: center;
     font-size: 1.5rem;
     line-height: 3.5rem;
-    margin-right: 1rem;
     padding-bottom: 0;
-    interest-delay-start: 0.05s;
-    interest-delay-end: 0.2s;
-
-    &:last-of-type {
-      margin-right: 0;
-    }
 
     &:hover {
       background-color: var(--accent-fill);
@@ -64,19 +63,27 @@ const tooltipId = `social-tip-${slug}`;
     }
   }
 
-  /* Accessible WCAG 1.4.13 tooltip: native popover="hint" + interestfor +
-     CSS Anchor Positioning. Kept out of layout while closed (UA display:none),
-     dismissible with Escape, hoverable via symmetric block-padding bridge, and
-     auto-flips cleanly inside the viewport. */
+  /* Cross-browser WCAG 1.4.13 tooltip: pure CSS hover/focus with a seamless
+     padding-bottom hover bridge so moving the pointer onto the tooltip keeps
+     it open, display:none while closed to prevent narrow-phone overflow, and
+     Escape-key dismissal handled by the minimal script below. */
   .icon-tooltip {
-    padding: 0;
-    border: none;
-    background: transparent;
-    overflow: visible;
-    color: var(--on-accent);
+    position: absolute;
+    left: 50%;
+    bottom: 100%;
+    padding-bottom: 0.6rem;
+    transform: translateX(-50%) translateY(0.25rem);
+    display: none;
+    opacity: 0;
+    z-index: 5;
+    transition:
+      opacity 0.15s ease,
+      transform 0.15s ease,
+      display 0.15s allow-discrete;
   }
 
-  .icon-tooltip-inner {
+  .icon-tooltip-bubble {
+    position: relative;
     display: block;
     background-color: var(--icon-bg);
     color: var(--on-accent);
@@ -85,136 +92,126 @@ const tooltipId = `social-tip-${slug}`;
     white-space: nowrap;
     padding: 0.4rem 0.55rem;
     border-radius: 0.375rem;
-    box-shadow: 0 2px 8px color-mix(in srgb, var(--shadow) 65%, transparent);
   }
 
-  @supports (position-area: block-start) {
-    .icon-tooltip {
-      inset: auto;
-      margin: 0;
-      padding-block: 0.45rem;
-      position-area: block-start span-all;
-      justify-self: anchor-center;
-      position-try-fallbacks: flip-block;
-    }
+  .icon-tooltip-bubble::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    transform: translateX(-50%);
+    border: 0.375rem solid transparent;
+    border-top-color: var(--icon-bg);
   }
 
-  .icon-tooltip:popover-open {
+  .social-item:not([data-tooltip-dismissed]):hover .icon-tooltip,
+  .social-item:not([data-tooltip-dismissed])
+    .icon-with-link:focus-visible
+    + .icon-tooltip {
+    display: block;
     opacity: 1;
-    transform: translateY(0);
-    transition:
-      opacity 0.15s ease,
-      transform 0.15s ease,
-      display 0.15s allow-discrete,
-      overlay 0.15s allow-discrete;
+    transform: translateX(-50%) translateY(0);
   }
 
   @starting-style {
-    .icon-tooltip:popover-open {
+    .social-item:not([data-tooltip-dismissed]):hover .icon-tooltip,
+    .social-item:not([data-tooltip-dismissed])
+      .icon-with-link:focus-visible
+      + .icon-tooltip {
       opacity: 0;
+      transform: translateX(-50%) translateY(0.25rem);
+    }
+  }
+
+  /* On narrow phones, keep the rightmost tooltip inside the viewport. */
+  @media (width <= 450px) {
+    .social-item:last-child .icon-tooltip {
+      left: auto;
+      right: 0;
       transform: translateY(0.25rem);
+    }
+
+    .social-item:last-child:not([data-tooltip-dismissed]):hover .icon-tooltip,
+    .social-item:last-child:not([data-tooltip-dismissed])
+      .icon-with-link:focus-visible
+      + .icon-tooltip {
+      transform: translateY(0);
+    }
+
+    @starting-style {
+      .social-item:last-child:not([data-tooltip-dismissed]):hover .icon-tooltip,
+      .social-item:last-child:not([data-tooltip-dismissed])
+        .icon-with-link:focus-visible
+        + .icon-tooltip {
+        opacity: 0;
+        transform: translateY(0.25rem);
+      }
+    }
+
+    .social-item:last-child .icon-tooltip-bubble::after {
+      left: auto;
+      right: 1.75rem;
+      transform: translateX(50%);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .icon-tooltip:popover-open {
+    .icon-tooltip {
       transition: opacity 0.15s ease;
     }
 
     @starting-style {
-      .icon-tooltip:popover-open {
-        transform: none;
+      .social-item:not([data-tooltip-dismissed]):hover .icon-tooltip,
+      .social-item:not([data-tooltip-dismissed])
+        .icon-with-link:focus-visible
+        + .icon-tooltip {
+        transform: translateX(-50%);
       }
     }
   }
 </style>
 
-<a
-  href={link}
-  class="icon-with-link"
-  aria-label={title}
-  style={`anchor-name: --${tooltipId}`}
-  {...{ interestfor: tooltipId }}
-  {...download ? { download: true, "data-astro-prefetch": "false" } : {}}
->
-  <Icon name={iconName} />
-</a>
-<span
-  id={tooltipId}
-  class="icon-tooltip"
-  style={`position-anchor: --${tooltipId}`}
-  {...{ popover: "hint" }}
->
-  <span class="icon-tooltip-inner">{title}</span>
+<span class="social-item">
+  <a
+    href={link}
+    class="icon-with-link"
+    aria-label={title}
+    {...download ? { download: true, "data-astro-prefetch": "false" } : {}}
+  >
+    <Icon name={iconName} />
+  </a>
+  <span class="icon-tooltip" aria-hidden="true">
+    <span class="icon-tooltip-bubble">{title}</span>
+  </span>
 </span>
 
 <script>
-  // Progressive fallback for browsers that support Popover but lack native
-  // `interestfor` (Firefox/Safari). Native browsers skip this completely.
   let tooltipController: AbortController | null = null;
 
-  function initTooltipFallback() {
-    if ("interestForElement" in HTMLAnchorElement.prototype) return;
+  function initTooltipEscape() {
     tooltipController?.abort();
     tooltipController = new AbortController();
     const { signal } = tooltipController;
-
-    if (!CSS.supports("position-area: block-start")) {
-      for (const trigger of document.querySelectorAll<HTMLAnchorElement>(
-        "a[interestfor]",
-      )) {
-        const label = trigger.getAttribute("aria-label");
-        if (label) trigger.title = label;
-      }
-      return;
-    }
-
-    for (const trigger of document.querySelectorAll<HTMLAnchorElement>(
-      "a[interestfor]",
-    )) {
-      const tipId = trigger.getAttribute("interestfor");
-      const tip = tipId ? document.getElementById(tipId) : null;
-      if (!tip || typeof tip.showPopover !== "function") continue;
-
-      let hideTimer: ReturnType<typeof setTimeout> | undefined;
-      const show = () => {
-        clearTimeout(hideTimer);
-        if (!tip.matches(":popover-open")) {
-          try {
-            tip.showPopover();
-          } catch {
-            /* ignore if already open or disconnected */
-          }
-        }
-      };
-      const scheduleHide = () => {
-        clearTimeout(hideTimer);
-        hideTimer = setTimeout(() => {
-          if (tip.matches(":popover-open")) tip.hidePopover();
-        }, 150);
-      };
-
-      trigger.addEventListener("pointerenter", show, { signal });
-      trigger.addEventListener("focus", show, { signal });
-      trigger.addEventListener("pointerleave", scheduleHide, { signal });
-      trigger.addEventListener("blur", scheduleHide, { signal });
-      tip.addEventListener("pointerenter", show, { signal });
-      tip.addEventListener("pointerleave", scheduleHide, { signal });
-    }
 
     document.addEventListener(
       "keydown",
       (event) => {
         if (event.key !== "Escape") return;
-        for (const openTip of document.querySelectorAll<HTMLElement>(
-          ".icon-tooltip:popover-open",
+        for (const item of document.querySelectorAll<HTMLElement>(
+          ".social-item:hover, .social-item:focus-within",
         )) {
-          openTip.hidePopover();
+          item.dataset.tooltipDismissed = "";
         }
       },
       { signal },
     );
+
+    for (const item of document.querySelectorAll<HTMLElement>(".social-item")) {
+      const clear = () => delete item.dataset.tooltipDismissed;
+      item.addEventListener("pointerleave", clear, { signal });
+      item.addEventListener("focusout", clear, { signal });
+    }
   }
 
-  document.addEventListener("astro:page-load", initTooltipFallback);
+  document.addEventListener("astro:page-load", initTooltipEscape);
 </script>

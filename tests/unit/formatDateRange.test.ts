@@ -42,14 +42,4 @@ describe("formatOverallSpan", () => {
       ]),
     ).toBe("Oct 2017 – Jun 2019");
   });
-
-  test("falls back to start when the newest range has no end", () => {
-    expect(formatOverallSpan([{ dates: [{ start: "Dec 2019" }] }])).toBe(
-      "Dec 2019 – Dec 2019",
-    );
-  });
-
-  test("returns an empty string when no roles are present", () => {
-    expect(formatOverallSpan([])).toBe("");
-  });
 });

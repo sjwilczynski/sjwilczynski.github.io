@@ -22,9 +22,12 @@ test.describe("Theme switching and OS preference", () => {
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await expect.poll(() => bodyBg(page)).toBe(DARK_BG);
 
-    // Persists across full reload
+    // Persists across full reload and ignores OS changes while pinned
     await page.reload();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(await bodyBg(page)).toBe(DARK_BG);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.emulateMedia({ colorScheme: "light" });
     expect(await bodyBg(page)).toBe(DARK_BG);
 
     // Dark -> Light
@@ -35,6 +38,20 @@ test.describe("Theme switching and OS preference", () => {
     // Reload stays light
     await page.reload();
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(await bodyBg(page)).toBe(LIGHT_BG);
+  });
+
+  test("honors a saved light theme override on /404 when the OS prefers dark", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+    await page.goto("/");
+
+    const toggle = page.getByRole("button", { name: "Toggle dark mode" });
+    await toggle.click();
+    await expect.poll(() => bodyBg(page)).toBe(LIGHT_BG);
+
+    await page.goto("/404");
     expect(await bodyBg(page)).toBe(LIGHT_BG);
   });
 
@@ -104,14 +121,37 @@ test.describe("Theme switching and OS preference", () => {
     await page.keyboard.press("Enter");
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
 
-    await expect.poll(() => bodyBg(page)).toBe(DARK_BG);
+    // The final overlapping transition must still run the radial clip-path wipe
+    // (not have its styling stripped early by the aborted earlier transitions).
+    const hasRadialWipe = () =>
+      page.evaluate(() =>
+        document.getAnimations().some((anim) => {
+          const effect = anim.effect as KeyframeEffect | null;
+          return (
+            effect?.pseudoElement === "::view-transition-new(root)" &&
+            effect.getKeyframes().some((kf) => "clipPath" in kf)
+          );
+        }),
+      );
+    await expect.poll(hasRadialWipe).toBe(true);
+
+    // Once the final transition completes, no view-transition animations remain
+    // and no unhandled AbortError rejections were logged.
     await expect
       .poll(() =>
-        page.evaluate(() =>
-          document.documentElement.classList.contains("theme-transitioning"),
+        page.evaluate(
+          () =>
+            document
+              .getAnimations()
+              .filter((anim) =>
+                (
+                  anim.effect as KeyframeEffect | null
+                )?.pseudoElement?.startsWith("::view-transition"),
+              ).length,
         ),
       )
-      .toBe(false);
+      .toBe(0);
+    await expect.poll(() => bodyBg(page)).toBe(DARK_BG);
     expect(errors).toEqual([]);
   });
 });

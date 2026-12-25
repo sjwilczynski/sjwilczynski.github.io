@@ -63,7 +63,6 @@ const {
   {
     socialMedias.map((social) => (
       <IconWithLink
-        id={social.id}
         iconName={social.iconName}
         link={social.link}
         title={social.title}
@@ -73,7 +72,6 @@ const {
   {
     cvPdfHref && (
       <IconWithLink
-        id="cv-pdf"
         iconName="fa-solid:file-pdf"
         link={cvPdfHref}
         title={cvPdfTitle}

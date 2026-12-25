@@ -1,28 +1,14 @@
 ---
-import { render } from "astro:content";
-import type { ProjectEntry, ResumeList } from "@data/types";
+import type { ResumeList } from "@data/types";
 import Icon from "@components/icons/Icon.astro";
 
-export type Props =
-  | (ResumeList & { projects?: never })
-  | {
-      projects: ProjectEntry[];
-      elements?: never;
-      numColumns?: never;
-      title?: never;
-    };
+export type Props = ResumeList;
 
-const { title, numColumns, elements, projects } = Astro.props;
+const { title, elements, numColumns } = Astro.props;
 const columnCount = numColumns ?? 1;
-
-const renderedProjects = projects
-  ? await Promise.all(
-      projects.map(async (project) => (await render(project)).Content),
-    )
-  : undefined;
 ---
 
-<style>
+<style define:vars={{ columnCount }}>
   .list-heading {
     margin-bottom: 0.75rem;
     margin-top: 0.5rem;
@@ -30,12 +16,12 @@ const renderedProjects = projects
 
   .list-grid {
     display: grid;
-    --adjustedColumnCount: var(--columnCount, 1);
+    --adjustedColumnCount: var(--columnCount);
     padding: 0;
     padding-left: 2rem;
 
     @media (width <= 450px) {
-      --adjustedColumnCount: min(var(--columnCount, 1), 2);
+      --adjustedColumnCount: min(var(--columnCount), 2);
     }
 
     @media (width <= 290px) {
@@ -88,12 +74,6 @@ const renderedProjects = projects
     margin-bottom: 0.5em;
   }
 
-  /* Markdown bodies render as <p>; strip its margins so the bullet row keeps
-     the same single-line rhythm as plain list items. */
-  .rich-body :global(p) {
-    margin: 0;
-  }
-
   /* Marker pop: the bullet/icon springs up a touch when its row is hovered. */
   @media (prefers-reduced-motion: no-preference) {
     .item .icon-wrapper {
@@ -108,39 +88,25 @@ const renderedProjects = projects
 </style>
 
 {title && <div class="subheading list-heading">{title}</div>}
-<ul
-  class="list-grid"
-  style={columnCount > 1 ? `--columnCount: ${columnCount}` : undefined}
->
+<ul class="list-grid">
   {
-    renderedProjects
-      ? renderedProjects.map((Content) => (
-          <li class="item list-style-none">
-            <span class="icon-wrapper marker">•</span>
-            <div class="rich-body">
-              <Content />
-            </div>
-          </li>
-        ))
-      : (elements ?? []).map(
-          ({ iconName, iconClassName, description, link }) => (
-            <li class="item list-style-none">
-              {iconName ? (
-                <span class="icon-wrapper">
-                  <Icon
-                    name={iconName}
-                    class={(iconClassName ?? "") + " custom-icon"}
-                  />
-                </span>
-              ) : (
-                <span class="icon-wrapper marker">•</span>
-              )}
-              <span>
-                {link && <a href={link.url}>{link.text}</a>}
-                {description}
-              </span>
-            </li>
-          ),
-        )
+    elements.map(({ iconName, iconClassName, description, link }) => (
+      <li class="item list-style-none">
+        {iconName ? (
+          <span class="icon-wrapper">
+            <Icon
+              name={iconName}
+              class={(iconClassName ?? "") + " custom-icon"}
+            />
+          </span>
+        ) : (
+          <span class="icon-wrapper marker">•</span>
+        )}
+        <span>
+          {link && <a href={link.url}>{link.text}</a>}
+          {description}
+        </span>
+      </li>
+    ))
   }
 </ul>

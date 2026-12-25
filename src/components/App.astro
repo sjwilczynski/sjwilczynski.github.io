@@ -1,6 +1,7 @@
 ---
 import Navigation from "./navigation/Navigation.astro";
 import AboutSection from "./sections/about/AboutSection.astro";
+import ProjectsList from "@layouts/ProjectsList.astro";
 import ResumeListView from "@layouts/ResumeListView.astro";
 import Section from "@layouts/Section.astro";
 import InterestsEn from "./sections/interests/InterestsEn.mdx";
@@ -78,7 +79,7 @@ const Interests = lang === "pl" ? InterestsPl : InterestsEn;
   />
 
   <Section id="projects" title={sections.projects}>
-    <ResumeListView projects={projectEntries} />
+    <ProjectsList projects={projectEntries} />
     {t("projects.moreCodePrefix")}<a href={about.githubUrl}
       >{t("projects.moreCodeLink")}</a
     >
