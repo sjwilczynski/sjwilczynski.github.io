@@ -3,6 +3,7 @@ import App from "@components/App.astro";
 import Head from "@components/head/Head.astro";
 import { getData } from "@data/getData";
 import { getAbsoluteLocaleUrl } from "astro:i18n";
+import { ClientRouter } from "astro:transitions";
 import type { Lang } from "@i18n/ui";
 
 export type Props = { lang: Lang };
@@ -56,7 +57,9 @@ const personLd: Record<string, unknown> = {
     theme
     lang={lang}
     alternates={alternates}
-  />
+  >
+    <ClientRouter />
+  </Head>
   <body class="main-container">
     <App lang={lang} />
   </body>

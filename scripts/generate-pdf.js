@@ -5,7 +5,7 @@
 // Usage: node scripts/generate-pdf.js  (run after `astro build`)
 
 import { preview } from "astro";
-import { chromium } from "playwright";
+import { chromium } from "@playwright/test";
 
 const TARGETS = [
   { route: "/cv", output: "dist/cv.pdf" },

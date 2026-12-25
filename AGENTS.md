@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Personal bilingual CV built with Astro + Bun and published as a static site on GitHub Pages. Favor build-time rendering and minimal client JavaScript; keep additions within the CSS/JS budgets in `package.json`.
+Personal bilingual CV built with Astro + Bun and published as a static site on GitHub Pages. Favor build-time rendering and minimal client JavaScript; keep additions within the CSS/JS budgets in `.size-limit.mjs`.
 
 The home page and printable CV share content collections. Changes to shared data or views must account for both web/PDF output and both EN/PL locales.
 
