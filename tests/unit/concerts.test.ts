@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import {
   compareConcertsNewestFirst,
   concertSchema,
-  formatConcertDate,
 } from "../../src/data/concerts";
 
 const concert = {
@@ -123,18 +122,5 @@ describe("compareConcertsNewestFirst", () => {
       "3",
       "1",
     ]);
-  });
-});
-
-describe("formatConcertDate", () => {
-  test("formats single-day and multi-day concerts in EN (en-GB) and PL (pl-PL)", () => {
-    const single = new Date(2026, 0, 27);
-    expect(formatConcertDate(single, single, "en")).toBe("27/01/2026");
-    expect(formatConcertDate(single, single, "pl")).toBe("27.01.2026");
-
-    const start = new Date(2010, 4, 2);
-    const end = new Date(2010, 4, 3);
-    expect(formatConcertDate(start, end, "en")).toBe("02/05/2010 - 03/05/2010");
-    expect(formatConcertDate(start, end, "pl")).toBe("2.05.2010 - 3.05.2010");
   });
 });

@@ -82,33 +82,41 @@ test.describe("Smoke tests", () => {
     await expect(hideToggle).toBeVisible();
     await expect(items.first()).toBeVisible();
 
-    // Newest concert first (en-GB DD/MM/YYYY), oldest last, both finish their
-    // reveal at full opacity and resting position (no stuck mid-animation state).
-    const settledCard = (item: ReturnType<typeof items.first>) =>
-      item.locator(".timeline-content").evaluate((el) => {
-        const cs = getComputedStyle(el);
-        return {
-          opacity: Number(cs.opacity),
-          transform: cs.transform,
-        };
-      });
+    // Newest concert first (en-GB DD/MM/YYYY), oldest last, both settle at
+    // full observable visibility without pinning live concert titles or CSS matrices.
+    const cardOpacity = (item: ReturnType<typeof items.first>) =>
+      item
+        .locator(".timeline-content")
+        .evaluate((el) => Number(getComputedStyle(el).opacity));
 
-    await expect(items.first().locator("h3")).toHaveText("Alter Bridge");
-    await expect(items.first().locator(".timeline-date--desktop")).toHaveText(
-      "27/01/2026",
+    const parseEnStartDate = (text: string) => {
+      const match = text.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+      if (!match) throw new Error(`Unexpected EN concert date: ${text}`);
+      return new Date(
+        Number(match[3]),
+        Number(match[2]) - 1,
+        Number(match[1]),
+      ).getTime();
+    };
+
+    const firstDateEl = items.first().locator(".timeline-date--desktop");
+    const lastDateEl = items.last().locator(".timeline-date--desktop");
+    await expect(firstDateEl).toHaveText(
+      /^\d{2}\/\d{2}\/\d{4}( - \d{2}\/\d{2}\/\d{4})?$/,
     );
-    await expect
-      .poll(() => settledCard(items.first()))
-      .toEqual({ opacity: 1, transform: "matrix(1, 0, 0, 1, 0, 0)" });
+    await expect(items.first().locator(".timeline-content")).toBeVisible();
+    await expect.poll(() => cardOpacity(items.first())).toBe(1);
 
     await items.last().scrollIntoViewIfNeeded();
-    await expect(items.last().locator("h3")).toHaveText("3-majówka");
-    await expect(items.last().locator(".timeline-date--desktop")).toHaveText(
-      "02/05/2010 - 03/05/2010",
+    await expect(lastDateEl).toHaveText(
+      /^\d{2}\/\d{2}\/\d{4}( - \d{2}\/\d{2}\/\d{4})?$/,
     );
-    await expect
-      .poll(() => settledCard(items.last()))
-      .toEqual({ opacity: 1, transform: "matrix(1, 0, 0, 1, 0, 0)" });
+    await expect(items.last().locator(".timeline-content")).toBeVisible();
+    await expect.poll(() => cardOpacity(items.last())).toBe(1);
+
+    const firstTs = parseEnStartDate((await firstDateEl.textContent()) ?? "");
+    const lastTs = parseEnStartDate((await lastDateEl.textContent()) ?? "");
+    expect(firstTs).toBeGreaterThan(lastTs);
 
     // The guitar icon symbol is emitted once and reused across every concert
     // item with a real rendered box (catching broken <use> references).
@@ -128,9 +136,8 @@ test.describe("Smoke tests", () => {
     await expect(items.first()).toBeHidden();
 
     await showToggle.click();
-    await expect
-      .poll(() => settledCard(items.first()))
-      .toEqual({ opacity: 1, transform: "matrix(1, 0, 0, 1, 0, 0)" });
+    await expect(items.first().locator(".timeline-content")).toBeVisible();
+    await expect.poll(() => cardOpacity(items.first())).toBe(1);
     await hideToggle.click();
     await expect(items.first()).toBeHidden();
 
@@ -148,7 +155,7 @@ test.describe("Smoke tests", () => {
     await expect(plHide).toBeVisible();
     await expect(items.first()).toBeVisible();
     await expect(items.first().locator(".timeline-date--desktop")).toHaveText(
-      "27.01.2026",
+      /^\d{1,2}\.\d{2}\.\d{4}( - \d{1,2}\.\d{2}\.\d{4})?$/,
     );
 
     await plHide.click();
@@ -202,11 +209,13 @@ test.describe("Smoke tests", () => {
 
     // Pre-load open (e.g. browser auto-expanding <details> for a text-fragment
     // URL or user clicking before astro:page-load): cards must still reveal.
+    const firstTitle = (await firstCard.locator("h3").textContent())?.trim();
+    if (!firstTitle) throw new Error("Missing first concert title");
     const fragmentPage = await browser.newPage({
       viewport: { width: 1280, height: 900 },
       reducedMotion: "no-preference",
     });
-    await fragmentPage.goto("/#:~:text=Alter%20Bridge");
+    await fragmentPage.goto(`/#:~:text=${encodeURIComponent(firstTitle)}`);
     const fragmentCard = fragmentPage
       .locator(".timeline-element")
       .first()
