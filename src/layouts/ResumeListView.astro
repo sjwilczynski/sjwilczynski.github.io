@@ -1,14 +1,19 @@
 ---
 import type { ResumeList } from "@data/types";
 import Icon from "@components/icons/Icon.astro";
+
 export type Props = ResumeList;
 
-const { elements, numColumns } = Astro.props;
-
+const { title, elements, numColumns } = Astro.props;
 const columnCount = numColumns ?? 1;
 ---
 
 <style define:vars={{ columnCount }}>
+  .list-heading {
+    margin-bottom: 0.75rem;
+    margin-top: 0.5rem;
+  }
+
   .list-grid {
     display: grid;
     --adjustedColumnCount: var(--columnCount);
@@ -82,28 +87,26 @@ const columnCount = numColumns ?? 1;
   }
 </style>
 
+{title && <div class="subheading list-heading">{title}</div>}
 <ul class="list-grid">
   {
-    elements.map(({ iconName, iconClassName, description, link }) => {
-      const icon = iconName ? (
-        <span class="icon-wrapper">
-          <Icon
-            name={iconName}
-            class={(iconClassName ?? "") + " custom-icon"}
-          />
-        </span>
-      ) : (
-        <span class="icon-wrapper marker">•</span>
-      );
-      return (
-        <li class={"item list-style-none"}>
-          {icon}
-          <span>
-            {link && <a href={link.url}>{link.text}</a>}
-            {description}
+    elements.map(({ iconName, iconClassName, description, link }) => (
+      <li class="item list-style-none">
+        {iconName ? (
+          <span class="icon-wrapper">
+            <Icon
+              name={iconName}
+              class={(iconClassName ?? "") + " custom-icon"}
+            />
           </span>
-        </li>
-      );
-    })
+        ) : (
+          <span class="icon-wrapper marker">•</span>
+        )}
+        <span>
+          {link && <a href={link.url}>{link.text}</a>}
+          {description}
+        </span>
+      </li>
+    ))
   }
 </ul>

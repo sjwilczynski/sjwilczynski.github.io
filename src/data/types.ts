@@ -12,7 +12,7 @@ import type {
 } from "../content.config";
 
 export type About = z.infer<typeof aboutSchema>;
-export type SocialMedia = z.infer<typeof socialMediaSchema>;
+export type SocialMedia = z.infer<typeof socialMediaSchema> & { id: string };
 export type ResumeList = z.infer<typeof resumeListSchema>;
 export type SkillGroup = z.infer<typeof skillGroupSchema>;
 export type ResumeListElement = z.infer<typeof resumeListElementSchema>;

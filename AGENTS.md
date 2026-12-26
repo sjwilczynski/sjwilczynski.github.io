@@ -13,7 +13,7 @@ The home page and printable CV share content collections. Changes to shared data
 
 ## Completion
 
-- Before pushing code or content changes, run `bun run ci` and `bun run test:e2e`. The `ci` script excludes E2E; GitHub Actions runs them in separate jobs. Browser and content-contract tests both use the E2E command.
+- Before pushing code or content changes, run `bun run ci` and `bun run test:e2e`. `bun run ci` includes unit and content-contract tests via `bun test` (`bun run test`); `bun run test:e2e` runs browser E2E tests in `tests/e2e/` in a separate CI job.
 - When testing production output, ensure Playwright targets a fresh build/preview rather than an existing dev server it may reuse locally. Coordinate any interruption of a server the user is using.
 - If Chromium is missing, install it with `bunx playwright install chromium`. For printable-CV changes, also run `bun run pdf` and inspect both generated PDFs.
 - Documentation-only changes need no application build or tests.

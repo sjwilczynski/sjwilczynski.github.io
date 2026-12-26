@@ -39,14 +39,11 @@ const {
 } = Astro.props;
 
 // Applied before first paint, and re-applied after every <ClientRouter /> swap,
-// to keep the chosen theme. During a navigation Astro copies the incoming
-// page's <html> attributes onto the persistent element, which drops the
-// client-only `dark` class (the static HTML never carries it) and would reset
-// the page to light. Re-running this on astro:after-swap — synchronously,
-// before the browser paints and before the transition captures the new
-// snapshot — restores it with no flash. On the initial hard load the
-// render-blocking stylesheet guarantees the first paint is already themed.
-const themeScript = `(function(){function a(){var s=null;try{s=localStorage.getItem("theme");}catch(e){}var d=s?s==="dark":window.matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.classList.toggle("dark",d);}a();document.addEventListener("astro:after-swap",a);})();`;
+// to sync the stored theme override into <meta name="color-scheme">. Without JS
+// the static meta stays "light dark" so the page still follows the OS scheme.
+// Re-running on astro:after-swap restores any override synchronously before the
+// browser paints or captures the view-transition snapshot.
+const themeScript = `(function(){function a(){var s=null;try{s=localStorage.getItem("theme");}catch(e){}var m=document.querySelector('meta[name="color-scheme"]');if(m)m.content=s==="dark"||s==="light"?s:"light dark";}a();document.addEventListener("astro:after-swap",a);})();`;
 
 const site = Astro.site ?? new URL("https://sjwilczynski.github.io");
 const canonicalURL = new URL(Astro.url.pathname, site).href;
@@ -57,6 +54,7 @@ const ogLocaleAlt = lang === "pl" ? "en_US" : "pl_PL";
 ---
 
 <head>
+  {theme && <meta name="color-scheme" content="light dark" />}
   {theme && <script is:inline set:html={themeScript} />}
   <slot />
   <meta charset="utf-8" />

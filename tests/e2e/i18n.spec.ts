@@ -62,16 +62,14 @@ test.describe("i18n", () => {
     await page.goto("/pl/");
     await page.locator("section#interests").scrollIntoViewIfNeeded();
 
-    const button = page.getByRole("button", {
-      name: "Kliknij, aby zobaczyć pełną listę koncertów",
-    });
-    await expect(button).toBeVisible();
-    await button.click();
+    const showToggle = page.getByText(
+      "Kliknij, aby zobaczyć pełną listę koncertów",
+    );
+    await expect(showToggle).toBeVisible();
+    await showToggle.click();
 
     await expect(
-      page.getByRole("button", {
-        name: "Kliknij, aby ukryć pełną listę koncertów",
-      }),
+      page.getByText("Kliknij, aby ukryć pełną listę koncertów"),
     ).toBeVisible();
     await expect(page.locator(".timeline-content").first()).toBeVisible();
   });

@@ -90,80 +90,153 @@ const { label = "Toggle dark mode", title = "Toggle theme" } = Astro.props;
   }
 
   /* Show the moon in light mode (click to go dark) and the sun in dark mode.
-     The icon SVGs are rendered by a nested child component, so they don't carry
-     this component's scope id — target their classes with :global(), anchored
-     on the scoped .theme-toggle button. */
+     Driven by <meta name="color-scheme"> and prefers-color-scheme so the right
+     icon shows even before JS runs or when JS is disabled. */
   .theme-toggle :global(.icon-sun) {
     display: none;
   }
 
-  :global(html.dark) .theme-toggle :global(.icon-moon) {
+  :global(:root:has(> head > meta[name="color-scheme"][content="dark"]))
+    .theme-toggle
+    :global(.icon-moon) {
     display: none;
   }
 
-  :global(html.dark) .theme-toggle :global(.icon-sun) {
+  :global(:root:has(> head > meta[name="color-scheme"][content="dark"]))
+    .theme-toggle
+    :global(.icon-sun) {
     display: inline-block;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :global(:root:has(> head > meta[name="color-scheme"][content="light dark"]))
+      .theme-toggle
+      :global(.icon-moon) {
+      display: none;
+    }
+
+    :global(:root:has(> head > meta[name="color-scheme"][content="light dark"]))
+      .theme-toggle
+      :global(.icon-sun) {
+      display: inline-block;
+    }
   }
 </style>
 
 <script>
+  type ActiveViewTransition = { finished: Promise<void> };
   type ViewTransitionDocument = Document & {
-    startViewTransition?: (callback: () => void) => { finished: Promise<void> };
+    startViewTransition?: (callback: () => void) => ActiveViewTransition;
   };
+
+  let activeTransition: ActiveViewTransition | null = null;
+  let themeController: AbortController | null = null;
+
+  const getColorSchemeMeta = () =>
+    document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
 
   // Re-bind on every navigation: <ClientRouter /> swaps the toggle button
   // (translated aria-labels) without re-running bundled module scripts, so
   // binding on astro:page-load (also fires on initial load) keeps it working
-  // after a language switch. The <html> element itself persists across swaps,
-  // so the theme class is never lost.
+  // after a language switch.
   function initThemeToggle() {
+    themeController?.abort();
+    themeController = new AbortController();
+    const { signal } = themeController;
+
     const root = document.documentElement;
     const btn = document.getElementById("theme-toggle");
     if (!btn) return;
 
+    const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+    const isDark = () => {
+      const content = getColorSchemeMeta()?.content;
+      if (content === "dark") return true;
+      if (content === "light") return false;
+      return darkQuery.matches;
+    };
+
     const syncPressed = () => {
-      btn.setAttribute("aria-pressed", String(root.classList.contains("dark")));
+      btn.setAttribute("aria-pressed", String(isDark()));
     };
     syncPressed();
 
-    btn.addEventListener("click", (event) => {
-      const toDark = !root.classList.contains("dark");
+    darkQuery.addEventListener("change", syncPressed, { signal });
 
-      const applyTheme = () => {
-        root.classList.toggle("dark", toDark);
-        try {
-          localStorage.setItem("theme", toDark ? "dark" : "light");
-        } catch {
-          /* localStorage may be unavailable (private mode) — ignore. */
+    window.addEventListener(
+      "storage",
+      (event) => {
+        if (event.key !== "theme" && event.key !== null) return;
+        const meta = getColorSchemeMeta();
+        if (meta) {
+          meta.content =
+            event.newValue === "dark" || event.newValue === "light"
+              ? event.newValue
+              : "light dark";
         }
         syncPressed();
-      };
+      },
+      { signal },
+    );
 
-      const prefersReducedMotion = window.matchMedia(
-        "(prefers-reduced-motion: reduce)",
-      ).matches;
-      const doc = document as ViewTransitionDocument;
+    btn.addEventListener(
+      "click",
+      (event) => {
+        const toDark = !isDark();
+        const target = toDark ? "dark" : "light";
+        const matchesSystem = toDark === darkQuery.matches;
 
-      // Unsupported browser or reduced motion: flip instantly, no animation.
-      if (!doc.startViewTransition || prefersReducedMotion) {
-        applyTheme();
-        return;
-      }
+        const applyTheme = () => {
+          const meta = getColorSchemeMeta();
+          if (meta) meta.content = matchesSystem ? "light dark" : target;
+          try {
+            if (matchesSystem) {
+              localStorage.removeItem("theme");
+            } else {
+              localStorage.setItem("theme", target);
+            }
+          } catch {
+            /* localStorage may be unavailable (private mode) — ignore. */
+          }
+          syncPressed();
+        };
 
-      // Radiate the new theme from the click point. Keyboard activations report
-      // clientX/clientY of 0, so fall back to the button's centre.
-      const rect = btn.getBoundingClientRect();
-      const x = event.clientX || Math.round(rect.left + rect.width / 2);
-      const y = event.clientY || Math.round(rect.top + rect.height / 2);
-      root.style.setProperty("--x", `${x}px`);
-      root.style.setProperty("--y", `${y}px`);
+        const prefersReducedMotion = window.matchMedia(
+          "(prefers-reduced-motion: reduce)",
+        ).matches;
+        const doc = document as ViewTransitionDocument;
 
-      root.classList.add("theme-transitioning");
-      const transition = doc.startViewTransition(applyTheme);
-      transition.finished.finally(() => {
-        root.classList.remove("theme-transitioning");
-      });
-    });
+        // Unsupported browser or reduced motion: flip instantly, no animation.
+        if (!doc.startViewTransition || prefersReducedMotion) {
+          applyTheme();
+          return;
+        }
+
+        // Radiate the new theme from the click point. Keyboard activations report
+        // clientX/clientY of 0, so fall back to the button's centre.
+        const rect = btn.getBoundingClientRect();
+        const x = event.clientX || Math.round(rect.left + rect.width / 2);
+        const y = event.clientY || Math.round(rect.top + rect.height / 2);
+        root.style.setProperty("--x", `${x}px`);
+        root.style.setProperty("--y", `${y}px`);
+
+        root.classList.add("theme-transitioning");
+        const transition = doc.startViewTransition(applyTheme);
+        activeTransition = transition;
+        transition.finished
+          .catch(() => {
+            /* Ignore AbortError when a rapid click supersedes this transition. */
+          })
+          .finally(() => {
+            if (activeTransition === transition) {
+              activeTransition = null;
+              root.classList.remove("theme-transitioning");
+            }
+          });
+      },
+      { signal },
+    );
   }
 
   document.addEventListener("astro:page-load", initThemeToggle);

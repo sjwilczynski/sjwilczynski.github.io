@@ -1,6 +1,7 @@
 {
   "extends": "astro/tsconfigs/strictest",
   "compilerOptions": {
+    "types": ["bun"],
     "paths": {
       "@components/*": ["./src/components/*"],
       "@data/*": ["./src/data/*"],
@@ -9,6 +10,6 @@
       "@i18n/*": ["./src/i18n/*"]
     }
   },
-  "include": ["src", ".astro/types.d.ts"],
+  "include": ["src", "tests", ".astro/types.d.ts"],
   "exclude": ["dist", "node_modules"]
 }

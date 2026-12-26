@@ -3,7 +3,7 @@ import Head from "@components/head/Head.astro";
 import { getData } from "@data/getData";
 import { render } from "astro:content";
 import { useTranslations, type Lang } from "@i18n/ui";
-import { formatDateRange } from "@data/formatDateRange";
+import { formatDateRange, formatOverallSpan } from "@data/formatDateRange";
 
 export type Props = { lang: Lang };
 const { lang } = Astro.props;
@@ -39,19 +39,10 @@ const contacts = [
   { href: "mailto:" + about.email, label: about.email },
 ];
 
-// Roles and their ranges are authored newest-first, so `dates[0]` is each
-// role's most recent range. The company-level `overall` span reads those
-// endpoints directly — from the first-listed range's start of the oldest
-// (last-listed) role to the first-listed range's end of the newest role. This
-// deliberately uses the listed endpoints, not a chronological min/max over all
-// ranges (matching prior behavior; a gap year's earlier range doesn't widen it).
 const experience = await Promise.all(
   experienceResumeItems.map(async (entry) => {
     const { subheading, roles, locations } = entry.data;
-    const newest = roles[0]?.dates[0];
-    const oldest = roles[roles.length - 1]?.dates[0];
-    const overall =
-      oldest && newest ? `${oldest.start} – ${newest.end ?? newest.start}` : "";
+    const overall = formatOverallSpan(roles);
     const { Content } = await render(entry);
     return { company: subheading, locations, overall, roles, Content };
   }),
